@@ -20,7 +20,7 @@ let package = Package(
         ),
         .package(
             url: "https://github.com/velocityiodev/velocityads-ios-sdk",
-            .upToNextMinor(from: "0.13.0")
+            .upToNextMinor(from: "0.14.0")
         )
     ],
     targets: [
