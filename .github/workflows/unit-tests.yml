@@ -5,7 +5,6 @@ name: Unit Tests
 # the env block below. All other steps are mediation-agnostic.
 env:
   PACKAGE_SCHEME: VelocityAdsGmaAdapter
-  PODSPEC: VelocityAdsGmaAdapter.podspec
 
 on:
   pull_request:
