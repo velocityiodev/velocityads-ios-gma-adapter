@@ -21,7 +21,7 @@ This repository is publicly visible. Every file in it — `README.md`, `CHANGELO
 
 ### What belongs here
 
-- `README.md` — **publisher-facing only**: how to add the adapter via CocoaPods / SPM, configure the AdMob custom event, handle privacy, supported formats, version compatibility. No maintainer or release content.
+- `README.md` — **publisher-facing only**: how to add the adapter via Swift Package Manager (and migrate from CocoaPods), configure the AdMob custom event, handle privacy, supported formats, version compatibility. No maintainer or release content.
 - Adapter behaviour documentation (initialization, ad formats, error handling).
 - Public-facing `CHANGELOG.md` entries describing user-visible changes.
 
@@ -36,8 +36,8 @@ Before writing or editing any file that will be committed to this repo, ask: *co
 This package is the official Google Mobile Ads **custom event adapter** that bridges the Velocity Ads iOS SDK (`VelocityAdsSDK`) into the AdMob / Google Ad Manager mediation waterfall.
 
 - **Repository**: `velocityads-ios-gma-adapter` (public)
-- **Distribution**: CocoaPods trunk (`VelocityAdsGmaAdapter`) + Swift Package Manager (git tag)
-- **Version scheme**: 4-segment podspec version (`<sdkMajor>.<sdkMinor>.<sdkPatch>.<adapterBuild>`); two git tags per release — the **4-segment tag** (e.g. `0.10.0.0`) for CocoaPods and an **encoded SPM tag** (e.g. `100000.0.0`) for Swift Package Manager (SPM only accepts 3-segment semver; encoding: zero-pad each segment to 2 digits and concatenate)
+- **Distribution**: Swift Package Manager only (git tag). CocoaPods trunk has been read-only since 2026-12-02; `VelocityAdsGmaAdapter 0.13.0.0` is the last version on trunk and no podspec is kept in the repo
+- **Version scheme**: 4-segment adapter version (`<sdkMajor>.<sdkMinor>.<sdkPatch>.<adapterBuild>`); two git tags per release — the **4-segment tag** (e.g. `0.10.0.0`) that anchors the GitHub Release and an **encoded SPM tag** (e.g. `100000.0.0`) for Swift Package Manager (SPM only accepts 3-segment semver; encoding: zero-pad each segment to 2 digits and concatenate)
 - **Minimum iOS**: 15.0
 - **Supported Google Mobile Ads SDK**: 13.x
 
@@ -65,11 +65,9 @@ velocityads-ios-gma-adapter/
 │ └── InFlightInitPoller.swift # Polls for in-progress SDK init
 ├── Tests/VelocityAdsGmaAdapterTests/ # XCTest suite
 ├── Package.swift # SPM manifest
-├── VelocityAdsGmaAdapter.podspec # CocoaPods podspec
 └── .github/workflows/
  ├── unit-tests.yml # CI: SwiftLint + xcodebuild simulator tests on PR/push
- ├── publish-adapter.yml # Release: validate → test → pod lint → tag + GitHub Release + trunk push
- └── cocoapods-keepalive.yml # Scheduled: keeps CocoaPods trunk token alive
+ └── publish-adapter.yml # Release: validate → test → tag + GitHub Release
 ```
 
 ---
@@ -109,12 +107,12 @@ Do not add new keys without updating `README.md`; the parameter is publisher-fac
 
 Version source of truth: `velocityAdsGmaAdapterVersion` in `Sources/VelocityAdsGmaAdapter/AdapterVersion.swift`.
 
-The podspec `s.version` must always match. `adapterVersion()` reports the value to Google as `major.minor.(patch * 100 + adapterBuild)`, matching Google's mediation adapter convention. The release workflow creates **two** git tags per release:
+The top `CHANGELOG.md` heading must always match. `adapterVersion()` reports the value to Google as `major.minor.(patch * 100 + adapterBuild)`, matching Google's mediation adapter convention. The release workflow creates **two** git tags per release:
 
-- The **4-segment tag** (e.g. `0.10.0.0`) — used by CocoaPods (`s.source[:tag]` is the full 4-segment `s.version`) and as the GitHub Release anchor.
+- The **4-segment tag** (e.g. `0.10.0.0`) — the GitHub Release anchor.
 - The **encoded SPM tag** (e.g. `100000.0.0`) — Swift Package Manager only accepts 3-segment semver, so each of the four segments is zero-padded to 2 digits and concatenated (`0.10.0.0` → `00100000` → `100000` → `100000.0.0`).
 
-When bumping the version, update **both** `AdapterVersion.swift` and `VelocityAdsGmaAdapter.podspec` together.
+When bumping the version, update **both** `AdapterVersion.swift` and the top `CHANGELOG.md` heading together.
 
 ---
 
@@ -130,12 +128,9 @@ xcodebuild test -scheme VelocityAdsGmaAdapter \
 
 # Lint Swift code
 swiftlint lint --strict
-
-# Lint podspec (validates against live CocoaPods repos — requires network)
-pod spec lint VelocityAdsGmaAdapter.podspec --allow-warnings --skip-tests
 ```
 
-**SDK-first requirement**: `Package.swift` depends on the public `velocityads-ios-sdk` tag and `VelocityAdsSDK` CocoaPods pod. CI and `pod spec lint` will fail until the matching SDK version is published.
+**SDK-first requirement**: `Package.swift` depends on the public `velocityads-ios-sdk` tag. CI will fail until the matching SDK version is published.
 
 ---
 
@@ -144,10 +139,9 @@ pod spec lint VelocityAdsGmaAdapter.podspec --allow-warnings --skip-tests
 | Workflow | Trigger | What it does |
 |---|---|---|
 | `unit-tests.yml` | PR / push to `main` | SwiftLint (strict) + xcodebuild simulator tests |
-| `publish-adapter.yml` | Manual dispatch | Validate (versions + CHANGELOG + duplicate-tag guard) → test → pod lint → GPG tag + GitHub Release + CocoaPods trunk push |
-| `cocoapods-keepalive.yml` | Every 2 days (scheduled) | Pings CocoaPods trunk to prevent token expiry |
+| `publish-adapter.yml` | Manual dispatch | Validate (versions + CHANGELOG + duplicate-tag guard) → test → GPG tags + GitHub Release |
 
-The `env:` block at the top of each workflow file contains all adapter-specific values (scheme name, podspec name). All other steps are mediation-agnostic.
+The `env:` block at the top of each workflow file contains all adapter-specific values (scheme name, version file, display name). All other steps are mediation-agnostic.
 
 ---
 
@@ -183,7 +177,7 @@ Delete everything that no longer reflects the current state of the codebase:
 
 1. `xcodebuild test` passes against a simulator.
 2. `swiftlint lint --strict` passes with zero violations.
-3. `AdapterVersion.swift` and `VelocityAdsGmaAdapter.podspec` versions match.
+3. `AdapterVersion.swift` and the top `CHANGELOG.md` heading match when releasing.
 4. No internal repo names, field names, key material details, bridge APIs, or roadmap content in any committed file.
 5. `CHANGELOG.md` updated if the change is user-visible.
 6. `README.md` updated if the public-facing integration instructions changed.

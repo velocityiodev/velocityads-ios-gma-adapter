@@ -17,25 +17,11 @@ Google Mobile Ads custom event adapter that wraps the **Velocity Ads iOS SDK** (
 | iOS | 15.0 |
 | Swift | 5.9 |
 | Google Mobile Ads SDK | 13.3.0 |
-| VelocityAdsSDK | 0.13.0 |
+| VelocityAdsSDK | 0.14.0 |
 
 ## Installation
 
-### CocoaPods
-
-Add both the adapter and its dependencies to your `Podfile`:
-
-```ruby
-pod 'Google-Mobile-Ads-SDK', '>= 13.3.0', '< 14.0.0'
-pod 'VelocityAdsSDK',        '~> 0.13.0'
-pod 'VelocityAdsGmaAdapter', '0.13.0.0'
-```
-
-Then run:
-
-```bash
-pod install
-```
+The adapter is distributed through **Swift Package Manager** only.
 
 ### Swift Package Manager
 
@@ -44,7 +30,7 @@ Tags are therefore **encoded** as integers: each segment is zero-padded to 2 dig
 
 | Adapter version | Encoded SPM tag |
 |---|---|
-| `0.13.0.0` | `130000.0.0` |
+| `0.14.0.0` | `140000.0.0` |
 
 Formula: `A` `BB` `CC` `DD` (each segment 2 digits, leading zeros on the whole number stripped) → `N.0.0`.
 
@@ -55,10 +41,20 @@ Formula: `A` `BB` `CC` `DD` (each segment 2 digits, leading zeros on the whole n
    https://github.com/velocityiodev/velocityads-ios-gma-adapter
    ```
 
-3. Set the Dependency Rule to **Exact Version** and enter the encoded tag from the [Releases](https://github.com/velocityiodev/velocityads-ios-gma-adapter/releases) page (e.g. `130000.0.0` for adapter `0.13.0.0`).
+3. Set the Dependency Rule to **Exact Version** and enter the encoded tag from the [Releases](https://github.com/velocityiodev/velocityads-ios-gma-adapter/releases) page (e.g. `140000.0.0` for adapter `0.14.0.0`).
 4. Add `VelocityAdsGmaAdapter` to your app target.
 
 The adapter declares its own SPM dependencies on `GoogleMobileAds` and `VelocityAdsSDK`, so they are pulled in automatically.
+
+### Migrating from CocoaPods
+
+CocoaPods trunk has been read-only since 2 December 2026, so new adapter versions are published only through SPM. `VelocityAdsGmaAdapter 0.13.0.0` (with `VelocityAdsSDK 0.13.0`) is the last version on CocoaPods and stays installable there.
+
+1. Remove the `VelocityAdsGmaAdapter`, `VelocityAdsSDK` and `Google-Mobile-Ads-SDK` lines from your `Podfile`. Google also publishes new Google Mobile Ads SDK versions through SPM only, and the adapter package pulls it in.
+2. Run `pod install`. If no pods are left, run `pod deintegrate` instead.
+3. Add the adapter package as described above. To keep the migration separate from an upgrade, start with the version you already use (adapter `0.13.0.0` → encoded tag `130000.0.0`).
+
+The custom event class name you entered in AdMob or Ad Manager does not change.
 
 ## AdMob / Ad Manager setup
 

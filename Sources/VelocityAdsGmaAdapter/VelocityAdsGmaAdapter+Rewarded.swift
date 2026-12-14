@@ -29,12 +29,22 @@ extension VelocityAdsGmaAdapter {
 
             let request = VelocityRewardedAdRequest.Builder(adUnitId: adUnitId).build()
             let mediationAd = VelocityGmaRewardedAd(ad: VelocityRewardedAd(request), completionHandler: completionHandler)
-            mediationAd.onAdFinished = { [weak self] in
-                self?.rewardedAd = nil
-            }
-            self.rewardedAd = mediationAd
+            self.retainRewardedAd(mediationAd)
             mediationAd.load()
         }
+    }
+
+    /// Keeps `mediationAd` as this adapter's current rewarded ad until it finishes.
+    ///
+    /// The reference is cleared only if it still points to the ad that finished, so a late
+    /// callback from an earlier ad never drops a newer one.
+    @MainActor
+    func retainRewardedAd(_ mediationAd: VelocityGmaRewardedAd) {
+        mediationAd.onAdFinished = { [weak self, weak mediationAd] in
+            guard let self, let mediationAd, self.rewardedAd === mediationAd else { return }
+            self.rewardedAd = nil
+        }
+        rewardedAd = mediationAd
     }
 }
 

@@ -29,12 +29,22 @@ extension VelocityAdsGmaAdapter {
 
             let request = VelocityInterstitialAdRequest.Builder(adUnitId: adUnitId).build()
             let mediationAd = VelocityGmaInterstitialAd(ad: VelocityInterstitialAd(request), completionHandler: completionHandler)
-            mediationAd.onAdFinished = { [weak self] in
-                self?.interstitialAd = nil
-            }
-            self.interstitialAd = mediationAd
+            self.retainInterstitialAd(mediationAd)
             mediationAd.load()
         }
+    }
+
+    /// Keeps `mediationAd` as this adapter's current interstitial until it finishes.
+    ///
+    /// The reference is cleared only if it still points to the ad that finished, so a late
+    /// callback from an earlier ad never drops a newer one.
+    @MainActor
+    func retainInterstitialAd(_ mediationAd: VelocityGmaInterstitialAd) {
+        mediationAd.onAdFinished = { [weak self, weak mediationAd] in
+            guard let self, let mediationAd, self.interstitialAd === mediationAd else { return }
+            self.interstitialAd = nil
+        }
+        interstitialAd = mediationAd
     }
 }
 

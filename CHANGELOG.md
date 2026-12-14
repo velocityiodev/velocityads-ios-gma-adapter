@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0.0] - 2026-12-14
+
+### Changed
+
+* Wraps Velocity Ads iOS SDK 0.14.0.
+* VelocityAdsGmaAdapter is now distributed through Swift Package Manager only. CocoaPods trunk became read-only on 2026-12-02, so `VelocityAdsGmaAdapter 0.13.0.0` is the last version published to CocoaPods; it remains installable. See **Migrating from CocoaPods** in the README.
+
 ## [0.13.0.0] - 2026-11-22
 
 ### Changed
