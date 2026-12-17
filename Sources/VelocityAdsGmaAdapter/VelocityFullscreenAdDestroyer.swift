@@ -3,7 +3,7 @@ import VelocityAdsSDK
 
 /// Calls `destroy()` on a Velocity fullscreen ad exactly once.
 ///
-/// A fullscreen ad is destroyed when it finishes (load failure, show failure or dismissal) and,
+/// A fullscreen ad is destroyed when it finishes (load failure or dismissal) and,
 /// as a fallback, when the object that owns it is deallocated without finishing. Both paths go
 /// through this type so the ad is destroyed once, whichever comes first.
 ///

@@ -29,16 +29,22 @@ private final class RewardedAdSpy: FullscreenAdSpy, VelocityRewardedAdControllin
 
 // MARK: - Google event delegate stubs
 
-/// Runs `onDidDismiss` inside `didDismissFullScreenView()`, where Google may drop its references.
+/// Runs `onDidDismiss` inside `didDismissFullScreenView()`, where Google may drop its references,
+/// and counts the presentation failures and dismissals Google receives.
 private class DismissHook: NSObject, MediationAdEventDelegate {
     var onDidDismiss: () -> Void = {}
+    private(set) var failToPresentCount = 0
+    private(set) var dismissCount = 0
 
     func reportImpression() {}
     func reportClick() {}
     func willPresentFullScreenView() {}
-    func didFailToPresentWithError(_ error: Error) {}
-    func willDismissFullScreenView() {}
-    func didDismissFullScreenView() { onDidDismiss() }
+    func didFailToPresentWithError(_ error: Error) { failToPresentCount += 1 }
+    func willDismissFullScreenView() { dismissCount += 1 }
+    func didDismissFullScreenView() {
+        dismissCount += 1
+        onDidDismiss()
+    }
 }
 
 private final class InterstitialDismissHook: DismissHook, MediationInterstitialAdEventDelegate {
@@ -56,8 +62,9 @@ private let showError = VelocityAdsError(code: VelocityAdsErrorCode.internalErro
 
 // MARK: - Interstitial
 
-/// Every interstitial load ends in exactly one `destroy()` of the Velocity ad, including when
-/// Google drops every reference to the adapter and the mediation ad inside its own callback.
+/// Every interstitial load ends in exactly one `destroy()` of the Velocity ad, never on a show failure,
+/// including when Google drops every reference to the adapter and the mediation ad inside its
+/// own callback.
 @MainActor
 final class InterstitialAdDestroyTests: XCTestCase {
 
@@ -129,31 +136,47 @@ final class InterstitialAdDestroyTests: XCTestCase {
         XCTAssertEqual(spy.destroyCount, 1)
     }
 
-    func test_failedShow_destroysOnce() {
+    func test_failedShow_doesNotDestroy() {
         let spy = InterstitialAdSpy()
-        var mediationAd: VelocityGmaInterstitialAd? = VelocityGmaInterstitialAd(ad: spy) { _, _ in
-            InterstitialDismissHook()
-        }
+        let hook = InterstitialDismissHook()
+        let mediationAd = VelocityGmaInterstitialAd(ad: spy) { _, _ in hook }
+        mediationAd.load()
+        spy.delegate?.onAdLoaded(ad: spy)
+
+        spy.delegate?.onAdFailedToShow(ad: spy, error: showError)
+
+        XCTAssertEqual(hook.failToPresentCount, 1)
+        XCTAssertEqual(spy.destroyCount, 0)
+    }
+
+    func test_dismissAfterFailedShow_destroysOnceWithoutDismissingForGoogle() {
+        let spy = InterstitialAdSpy()
+        let hook = InterstitialDismissHook()
+        var mediationAd: VelocityGmaInterstitialAd? = VelocityGmaInterstitialAd(ad: spy) { _, _ in hook }
         mediationAd?.load()
         spy.delegate?.onAdLoaded(ad: spy)
 
         spy.delegate?.onAdFailedToShow(ad: spy, error: showError)
+        spy.delegate?.onAdDismissed(ad: spy)
+
+        XCTAssertEqual(hook.failToPresentCount, 1)
+        XCTAssertEqual(hook.dismissCount, 0)
         XCTAssertEqual(spy.destroyCount, 1)
 
         mediationAd = nil
         XCTAssertEqual(spy.destroyCount, 1)
     }
 
-    func test_presentWhenNotReady_destroysOnce() {
+    func test_presentWhenNotReady_destroysOnlyWhenReleased() {
         let spy = InterstitialAdSpy()
-        var mediationAd: VelocityGmaInterstitialAd? = VelocityGmaInterstitialAd(ad: spy) { _, _ in
-            InterstitialDismissHook()
-        }
+        let hook = InterstitialDismissHook()
+        var mediationAd: VelocityGmaInterstitialAd? = VelocityGmaInterstitialAd(ad: spy) { _, _ in hook }
         mediationAd?.load()
         spy.delegate?.onAdLoaded(ad: spy)
 
         mediationAd?.present(from: UIViewController())
-        XCTAssertEqual(spy.destroyCount, 1)
+        XCTAssertEqual(hook.failToPresentCount, 1)
+        XCTAssertEqual(spy.destroyCount, 0)
 
         mediationAd = nil
         XCTAssertEqual(spy.destroyCount, 1)
@@ -178,8 +201,9 @@ final class InterstitialAdDestroyTests: XCTestCase {
 
 // MARK: - Rewarded
 
-/// Every rewarded load ends in exactly one `destroy()` of the Velocity ad, including when
-/// Google drops every reference to the adapter and the mediation ad inside its own callback.
+/// Every rewarded load ends in exactly one `destroy()` of the Velocity ad, never on a show failure,
+/// including when Google drops every reference to the adapter and the mediation ad inside its
+/// own callback.
 @MainActor
 final class RewardedAdDestroyTests: XCTestCase {
 
@@ -252,31 +276,47 @@ final class RewardedAdDestroyTests: XCTestCase {
         XCTAssertEqual(spy.destroyCount, 1)
     }
 
-    func test_failedShow_destroysOnce() {
+    func test_failedShow_doesNotDestroy() {
         let spy = RewardedAdSpy()
-        var mediationAd: VelocityGmaRewardedAd? = VelocityGmaRewardedAd(ad: spy) { _, _ in
-            RewardedDismissHook()
-        }
+        let hook = RewardedDismissHook()
+        let mediationAd = VelocityGmaRewardedAd(ad: spy) { _, _ in hook }
+        mediationAd.load()
+        spy.delegate?.onAdLoaded(ad: spy)
+
+        spy.delegate?.onAdFailedToShow(ad: spy, error: showError)
+
+        XCTAssertEqual(hook.failToPresentCount, 1)
+        XCTAssertEqual(spy.destroyCount, 0)
+    }
+
+    func test_dismissAfterFailedShow_destroysOnceWithoutDismissingForGoogle() {
+        let spy = RewardedAdSpy()
+        let hook = RewardedDismissHook()
+        var mediationAd: VelocityGmaRewardedAd? = VelocityGmaRewardedAd(ad: spy) { _, _ in hook }
         mediationAd?.load()
         spy.delegate?.onAdLoaded(ad: spy)
 
         spy.delegate?.onAdFailedToShow(ad: spy, error: showError)
+        spy.delegate?.onAdDismissed(ad: spy)
+
+        XCTAssertEqual(hook.failToPresentCount, 1)
+        XCTAssertEqual(hook.dismissCount, 0)
         XCTAssertEqual(spy.destroyCount, 1)
 
         mediationAd = nil
         XCTAssertEqual(spy.destroyCount, 1)
     }
 
-    func test_presentWhenNotReady_destroysOnce() {
+    func test_presentWhenNotReady_destroysOnlyWhenReleased() {
         let spy = RewardedAdSpy()
-        var mediationAd: VelocityGmaRewardedAd? = VelocityGmaRewardedAd(ad: spy) { _, _ in
-            RewardedDismissHook()
-        }
+        let hook = RewardedDismissHook()
+        var mediationAd: VelocityGmaRewardedAd? = VelocityGmaRewardedAd(ad: spy) { _, _ in hook }
         mediationAd?.load()
         spy.delegate?.onAdLoaded(ad: spy)
 
         mediationAd?.present(from: UIViewController())
-        XCTAssertEqual(spy.destroyCount, 1)
+        XCTAssertEqual(hook.failToPresentCount, 1)
+        XCTAssertEqual(spy.destroyCount, 0)
 
         mediationAd = nil
         XCTAssertEqual(spy.destroyCount, 1)

@@ -65,7 +65,7 @@ extension VelocityInterstitialAd: VelocityInterstitialAdControlling {}
 ///
 /// Owns the `VelocityInterstitialAd` and its `VelocityInterstitialAdapterDelegate` for one
 /// load cycle. A fullscreen ad is single-use: the creative is released as soon as the load
-/// fails or the ad is dismissed. Main-actor-confined: both SDKs deliver every callback on
+/// fails or the ad is dismissed, never on a show failure. Main-actor-confined: both SDKs deliver every callback on
 /// the main thread.
 @MainActor
 final class VelocityGmaInterstitialAd: NSObject, MediationInterstitialAd {
@@ -114,12 +114,9 @@ final class VelocityGmaInterstitialAd: NSObject, MediationInterstitialAd {
     nonisolated func present(from viewController: UIViewController) {
         MainActor.assumeIsolated {
             guard ad.isReady else {
-                // Show can never succeed for this creative — release it so a stale loaded ad
-                // does not block the next request for this ad unit. Release before telling
-                // Google, which may drop its last reference to this object in the callback.
-                let eventDelegate = delegate?.eventDelegate
-                delegate?.onAdFinished?()
-                eventDelegate?.didFailToPresentWithError(VelocityAdsErrorMapper.adNotReady())
+                // Not destroyed here: the creative is released only on dismissal, or by deinit
+                // once this object is released.
+                delegate?.eventDelegate?.didFailToPresentWithError(VelocityAdsErrorMapper.adNotReady())
                 return
             }
             ad.show()

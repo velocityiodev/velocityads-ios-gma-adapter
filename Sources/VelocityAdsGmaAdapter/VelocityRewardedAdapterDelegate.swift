@@ -25,13 +25,22 @@ final class VelocityRewardedAdapterDelegate: NSObject, VelocityRewardedAdDelegat
     /// Set once the Google Mobile Ads SDK accepts the loaded ad via the completion handler.
     private(set) var eventDelegate: MediationRewardedAdEventDelegate?
 
-    /// Called once the creative is no longer usable (load failed, show failed, or the ad was
-    /// dismissed) so the owner can release it.
+    /// Called once the creative is no longer usable (load failed or the ad was dismissed) so the
+    /// owner can release it.
+    ///
+    /// Never called on a show failure: destroying the Velocity ad there would close a surface
+    /// that is still on screen and suppress its dismissal. When the Velocity SDK reports a failed
+    /// show it still sends `onAdDismissed` if the ad surface was opened; that dismissal releases
+    /// the creative but is not forwarded, because Google must not be told the ad was dismissed
+    /// after it failed to present.
     ///
     /// Terminal callbacks run it before notifying the Google Mobile Ads SDK: Google may drop its
     /// last reference to the ad object (and so to this delegate) inside that notification. The
     /// Google callbacks are made through local references so they are delivered either way.
     var onAdFinished: (@MainActor () -> Void)?
+
+    /// Set once the Velocity SDK reports a failed show; the dismissal that may follow is not forwarded.
+    private var showFailed = false
 
     init(
         mediationAd: any MediationRewardedAd,
@@ -69,10 +78,7 @@ final class VelocityRewardedAdapterDelegate: NSObject, VelocityRewardedAdDelegat
     }
 
     func onAdFailedToShow(ad: any VelocityFullscreenAd, error: VelocityAdsError) {
-        // A failed show is terminal — no dismiss will follow — so release the creative here
-        // to avoid leaking a loaded Velocity ad into the next request for this ad unit.
-        let eventDelegate = eventDelegate
-        onAdFinished?()
+        showFailed = true
         eventDelegate?.didFailToPresentWithError(VelocityAdsErrorMapper.map(error))
     }
 
@@ -86,7 +92,7 @@ final class VelocityRewardedAdapterDelegate: NSObject, VelocityRewardedAdDelegat
     }
 
     func onAdDismissed(ad: any VelocityFullscreenAd) {
-        let eventDelegate = eventDelegate
+        let eventDelegate = showFailed ? nil : eventDelegate
         onAdFinished?()
         eventDelegate?.willDismissFullScreenView()
         eventDelegate?.didDismissFullScreenView()

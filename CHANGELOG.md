@@ -4,7 +4,11 @@
 
 ### Fixed
 
-* Interstitial and rewarded ads now always release their Velocity ad once they finish: after a no-fill, a failed show or a dismissal, and when the Google Mobile Ads SDK releases the adapter before the ad finishes.
+* Interstitial and rewarded ads now always release their Velocity ad once they finish: after a no-fill or a dismissal, and when the Google Mobile Ads SDK releases the adapter before the ad finishes.
+
+### Changed
+
+* A failed show no longer destroys the Velocity ad. The ad is released when it is dismissed, so a failed show that still opened the ad surface closes normally. Google is not told the ad was dismissed after it failed to present.
 
 ## [0.14.0.0] - 2026-12-14
 
