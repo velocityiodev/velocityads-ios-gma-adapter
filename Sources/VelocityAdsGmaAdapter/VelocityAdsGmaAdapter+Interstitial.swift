@@ -48,6 +48,17 @@ extension VelocityAdsGmaAdapter {
     }
 }
 
+// MARK: - VelocityInterstitialAdControlling
+
+/// The part of `VelocityInterstitialAd` that `VelocityGmaInterstitialAd` drives. Lets tests observe
+/// `destroy()` without loading a real creative.
+protocol VelocityInterstitialAdControlling: VelocityFullscreenAd {
+    func load(delegate: any VelocityInterstitialAdDelegate)
+    @MainActor func show()
+}
+
+extension VelocityInterstitialAd: VelocityInterstitialAdControlling {}
+
 // MARK: - VelocityGmaInterstitialAd
 
 /// Handles the `MediationInterstitialAd` contract for `VelocityAdsGmaAdapter`.
@@ -59,21 +70,32 @@ extension VelocityAdsGmaAdapter {
 @MainActor
 final class VelocityGmaInterstitialAd: NSObject, MediationInterstitialAd {
 
-    private let ad: VelocityInterstitialAd
+    private let ad: any VelocityInterstitialAdControlling
+    private let destroyer: VelocityFullscreenAdDestroyer
     private(set) var delegate: VelocityInterstitialAdapterDelegate?
 
     /// Called once the creative has been released so the owning adapter can drop its reference.
     var onAdFinished: (@MainActor () -> Void)?
 
-    init(ad: VelocityInterstitialAd, completionHandler: @escaping GADMediationInterstitialLoadCompletionHandler) {
+    init(ad: any VelocityInterstitialAdControlling, completionHandler: @escaping GADMediationInterstitialLoadCompletionHandler) {
         self.ad = ad
+        let destroyer = VelocityFullscreenAdDestroyer(ad: ad)
+        self.destroyer = destroyer
         super.init()
         let delegate = VelocityInterstitialAdapterDelegate(mediationAd: self, completionHandler: completionHandler)
-        delegate.onAdFinished = { [weak self] in
-            self?.ad.destroy()
+        // The destroyer is captured strongly so the creative is released even when this object
+        // has already been deallocated. No cycle: the Velocity SDK holds its delegate weakly.
+        delegate.onAdFinished = { [weak self, destroyer] in
+            destroyer.destroy()
             self?.onAdFinished?()
         }
         self.delegate = delegate
+    }
+
+    /// The Google Mobile Ads SDK has no destroy call for mediation ads, so an ad released before
+    /// it finished (for example while still loading) is destroyed here.
+    deinit {
+        destroyer.destroy()
     }
 
     func load() {
@@ -92,10 +114,12 @@ final class VelocityGmaInterstitialAd: NSObject, MediationInterstitialAd {
     nonisolated func present(from viewController: UIViewController) {
         MainActor.assumeIsolated {
             guard ad.isReady else {
-                delegate?.eventDelegate?.didFailToPresentWithError(VelocityAdsErrorMapper.adNotReady())
                 // Show can never succeed for this creative — release it so a stale loaded ad
-                // does not block the next request for this ad unit.
+                // does not block the next request for this ad unit. Release before telling
+                // Google, which may drop its last reference to this object in the callback.
+                let eventDelegate = delegate?.eventDelegate
                 delegate?.onAdFinished?()
+                eventDelegate?.didFailToPresentWithError(VelocityAdsErrorMapper.adNotReady())
                 return
             }
             ad.show()

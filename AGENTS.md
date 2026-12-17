@@ -58,6 +58,7 @@ velocityads-ios-gma-adapter/
 │ ├── VelocityInterstitialAdapterDelegate.swift # Translates Velocity callbacks → GMA interstitial events
 │ ├── VelocityRewardedAdapterDelegate.swift # Translates Velocity callbacks → GMA rewarded events
 │ ├── VelocityBannerAdapterDelegate.swift # Translates Velocity callbacks → GMA banner events
+│ ├── VelocityFullscreenAdDestroyer.swift # Destroys a fullscreen Velocity ad exactly once (finish or deinit)
 │ ├── VelocityAdsServerParameters.swift # Parses the custom event "parameter" string
 │ ├── VelocityAdsErrorMapper.swift # Builds NSError values (adapter + SDK domains)
 │ ├── VersionNumberParser.swift # Adapter / SDK version strings → VersionNumber

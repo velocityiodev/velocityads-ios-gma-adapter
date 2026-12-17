@@ -27,6 +27,10 @@ final class VelocityRewardedAdapterDelegate: NSObject, VelocityRewardedAdDelegat
 
     /// Called once the creative is no longer usable (load failed, show failed, or the ad was
     /// dismissed) so the owner can release it.
+    ///
+    /// Terminal callbacks run it before notifying the Google Mobile Ads SDK: Google may drop its
+    /// last reference to the ad object (and so to this delegate) inside that notification. The
+    /// Google callbacks are made through local references so they are delivered either way.
     var onAdFinished: (@MainActor () -> Void)?
 
     init(
@@ -50,9 +54,10 @@ final class VelocityRewardedAdapterDelegate: NSObject, VelocityRewardedAdDelegat
     }
 
     func onAdFailedToLoad(ad: any VelocityFullscreenAd, error: VelocityAdsError) {
-        _ = completionHandler?(nil, VelocityAdsErrorMapper.map(error))
-        completionHandler = nil
+        let completionHandler = completionHandler
+        self.completionHandler = nil
         onAdFinished?()
+        _ = completionHandler?(nil, VelocityAdsErrorMapper.map(error))
     }
 
     func onAdShown(ad: any VelocityFullscreenAd) {
@@ -64,10 +69,11 @@ final class VelocityRewardedAdapterDelegate: NSObject, VelocityRewardedAdDelegat
     }
 
     func onAdFailedToShow(ad: any VelocityFullscreenAd, error: VelocityAdsError) {
-        eventDelegate?.didFailToPresentWithError(VelocityAdsErrorMapper.map(error))
         // A failed show is terminal — no dismiss will follow — so release the creative here
         // to avoid leaking a loaded Velocity ad into the next request for this ad unit.
+        let eventDelegate = eventDelegate
         onAdFinished?()
+        eventDelegate?.didFailToPresentWithError(VelocityAdsErrorMapper.map(error))
     }
 
     func onAdClicked(ad: any VelocityFullscreenAd) {
@@ -80,8 +86,9 @@ final class VelocityRewardedAdapterDelegate: NSObject, VelocityRewardedAdDelegat
     }
 
     func onAdDismissed(ad: any VelocityFullscreenAd) {
+        let eventDelegate = eventDelegate
+        onAdFinished?()
         eventDelegate?.willDismissFullScreenView()
         eventDelegate?.didDismissFullScreenView()
-        onAdFinished?()
     }
 }

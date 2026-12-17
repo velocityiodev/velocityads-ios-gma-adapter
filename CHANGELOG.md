@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.15.0.0] - Unreleased
+
+### Fixed
+
+* Interstitial and rewarded ads now always release their Velocity ad once they finish: after a no-fill, a failed show or a dismissal, and when the Google Mobile Ads SDK releases the adapter before the ad finishes.
+
 ## [0.14.0.0] - 2026-12-14
 
 ### Changed
